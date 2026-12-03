@@ -1,6 +1,8 @@
 // Zero-dependency checkout. STUB mode unless owner explicitly approves live mode.
 // Guardrails: human approval flag, rate limit, JSON audit log (no secrets), env-only keys.
-const PLANS = { starter: 'STRIPE_PRICE_STARTER', pro: 'STRIPE_PRICE_PRO' };
+// One paid plan: Plus, a $1 one-time lifetime license. Plan/tier id stays 'pro' and the env var stays STRIPE_PRICE_PRO;
+// the amount lives in Stripe (create a one-time $1 price). Legacy STRIPE_PRICE_STARTER is no longer offered at checkout.
+const PLANS = { pro: 'STRIPE_PRICE_PRO' };
 const hits = new Map();
 
 function audit(event, data) {
@@ -31,12 +33,12 @@ async function handle(event, env = process.env, fetchImpl = fetch) {
     return json(200, { mode: 'stub', message: 'Checkout is not live yet. Owner approval and Stripe keys required.' });
   }
   const form = new URLSearchParams({
-    mode: 'subscription',
+    mode: 'payment', // one-time lifetime license
     'line_items[0][price]': env[PLANS[plan]],
     'line_items[0][quantity]': '1',
     // Read by the webhook to map price -> tier (server-side only; never client-supplied).
     'metadata[price_id]': env[PLANS[plan]],
-    'subscription_data[metadata][price_id]': env[PLANS[plan]],
+    'payment_intent_data[metadata][price_id]': env[PLANS[plan]],
     success_url: env.SITE_URL + '/pricing.html?paid=1',
     cancel_url: env.SITE_URL + '/pricing.html?canceled=1'
   });
